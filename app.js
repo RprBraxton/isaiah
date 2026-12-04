@@ -38,8 +38,8 @@ function render(){
   document.documentElement.lang=S.lang;
   document.documentElement.dataset.theme=S.theme==="auto"?"":S.theme;
   $("#title").textContent=S.baby.name;$("#langBtn").textContent=S.lang==="en"?"ES":"EN";
-  $("#tabs").innerHTML=TABS.map(([k,i])=>`<button class="${k===tab||(["checkups","firsts","share","settings","doctor","weekly","letters","recap"].includes(tab)&&k==="more")?"on":""}" data-tab="${k}"><span>${i}</span>${t(k)}</button>`).join("");
-  ({home,milestones,log:logView,growth:growthView,more,checkups,firsts,share,settings,doctor,weekly,letters,recap}[tab]||home)();
+  $("#tabs").innerHTML=TABS.map(([k,i])=>`<button class="${k===tab||(["checkups","firsts","share","settings","doctor","weekly","letters","recap","heads"].includes(tab)&&k==="more")?"on":""}" data-tab="${k}"><span>${i}</span>${t(k)}</button>`).join("");
+  ({home,milestones,log:logView,growth:growthView,heads:headsView,more,checkups,firsts,share,settings,doctor,weekly,letters,recap}[tab]||home)();
   hydratePhotos();
 }
 const V=h=>$("#view").innerHTML=h;
@@ -51,8 +51,6 @@ function home(){
   const real=ageOf(new Date(S.baby.birth+"T12:00:00")),a=ageOf(refDate());
   const si=stageIdx(a.months),s=STAGES[si],nx=STAGES[si+1],pr=stageProgress(s),working=a.months<s.months;
   const nv=nextVisit(),tip=s.tips[Math.floor(real.days/7)%s.tips.length];
-  const today=todayISO(),tl=S.logs.filter(l=>l.start.slice(0,10)===today);
-  const cnt=k=>tl.filter(l=>l.type===k).length;
   const nxItems=nx?Object.entries(nx.m).map(([d,a])=>[d,a[0]]):[];
   const needBackup=!S.lastBackup||(Date.now()-S.lastBackup>30*864e5)&&(Object.keys(S.ms).length+S.logs.length>5);
   const wk=real.weeks,hp=headerPid(),bd=birthdayInfo();
@@ -64,20 +62,16 @@ function home(){
    <div class="mute">${real.months} ${real.months===1?t("month"):t("months")}${real.md?`, ${real.md} ${t("days")}`:""} ${t("old")}</div>
    ${S.baby.useCorrected&&S.baby.weeksEarly?`<div class="mute small">${t("corrAge")}: ${a.weeks} ${t("weeks")} · ${a.months} ${t("months")}</div>`:""}
    <span class="chip">🌱 ${working?t("working")+" ":""}${L(s.label)}</span></div></section>
+  ${headsCard()}
   ${needBackup&&S.lastBackup?`<div class="note" style="margin-top:12px">💾 ${t("backupReminder")} <a href="#share" data-tab="share">${t("backup")}</a></div>`:""}
   <section class="card"><h2>🌱 ${t("stage")}: ${L(s.label)}</h2>
    ${Object.entries(s.m).map(([d,arr])=>{const c=arr.filter((_,i)=>S.ms[msId(s,d,i)]).length;return `<div class="row" style="margin:6px 0"><span style="flex:0 0 26px">${DOMAINS[d].icon}</span><span class="small" style="flex:3">${L(DOMAINS[d]).split(" (")[0]}</span><span class="small mute" style="flex:0 0 40px;text-align:right">${c}/${arr.length}</span></div>`}).join("")}
    <button class="btn" data-tab="milestones">${t("milestones")} →</button></section>
-  <section class="card"><h2>🍼 ${t("today")}</h2>${lastFeedLine()}<div class="grid4">
-   ${quick("feed","🍼")}${quick("diaper","🧷")}${timerBtn("sleep","😴")}${timerBtn("tummy","🐢")}</div>
-   <p class="mute small" style="margin:10px 0 0">🍼 ${cnt("feed")} · 🧷 ${cnt("diaper")} · 😴 ${dur(tl.filter(l=>l.type==="sleep"))} · 🐢 ${dur(tl.filter(l=>l.type==="tummy"))}</p></section>
+  ${homeCare()}
   <section class="card"><h2>💡 ${t("tip")}</h2><p style="margin:0">${esc(L({en:tip[0],es:tip[1]}))}</p><p class="mute small">— CDC</p></section>
   ${nx?`<section class="card"><h2>✨ ${t("next")}: ${L(nx.label)}</h2>${nxItems.map(([d,x])=>`<div class="row" style="margin:6px 0"><span style="flex:0 0 26px">${DOMAINS[d].icon}</span><span style="flex:1">${esc(L({en:x[0],es:x[1]}))}</span></div>`).join("")}<button class="btn sec" data-stage="${si+1}">${t("milestones")} · ${L(nx.label)}</button></section>`:""}
   ${nv?`<section class="card"><h2>🩺 ${t("checkup")}</h2><div class="age" style="font-size:20px">${L(nv.v.label)}</div><div class="mute">${nv.d.toLocaleDateString(S.lang==="es"?"es-US":"en-US",{weekday:"short",month:"long",day:"numeric"})}</div>${nv.v.vax.en?`<p class="small">${esc(L(nv.v.vax))}</p>`:""}<button class="btn sec" data-tab="checkups">${t("checkups")}</button></section>`:""}
   <p class="mute small" style="text-align:center">${t("privacy")}</p>`)}
-function quick(k,i){return `<button class="big" data-quick="${k}"><span>${i}</span>${t(k)}</button>`}
-function timerBtn(k,i){const run=S.timers[k];return `<button class="big ${run?"run":""}" data-timer="${k}"><span>${i}</span>${t(k)}${run?` · ${t("stop")} (${Math.round((Date.now()-run)/6e4)} ${t("min")})`:""}</button>`}
-function dur(arr){const m=Math.round(arr.reduce((a,l)=>a+((l.end?new Date(l.end):new Date())-new Date(l.start)),0)/6e4);return m>=60?`${Math.floor(m/60)}${t("h")} ${m%60}${t("min")}`:`${m}${t("min")}`}
 // ---------- MILESTONES ----------
 function milestones(){
   const a=ageOf(refDate()),cur=stageIdx(a.months);if(selStage==null)selStage=cur;const s=STAGES[selStage],pr=stageProgress(s);
@@ -107,55 +101,14 @@ function openMs(id){
 }
 // ---------- LOG ----------
 function gapStr(ms){const m=Math.max(0,Math.round(ms/6e4));return m>=60?`${Math.floor(m/60)}${t("h")} ${m%60}${t("min")}`:`${m} ${t("min")}`}
-function feedsSorted(){return S.logs.filter(l=>l.type==="feed").sort((a,b)=>new Date(a.start)-new Date(b.start))}
-function lastFeedLine(){const f=feedsSorted(),last=f[f.length-1];if(!last)return "";return `<p class="lastfeed">🍼 ${t("lastFeed")}: <b>${gapStr(Date.now()-new Date(last.start))}</b> ${t("ago")} <span class="mute small">(${new Date(last.start).toLocaleTimeString(S.lang==="es"?"es-US":"en-US",{hour:"numeric",minute:"2-digit"})})</span></p>`}
-function logView(){
-  const recent=[...S.logs].sort((a,b)=>new Date(b.start)-new Date(a.start)).slice(0,40);
-  const fs=feedsSorted(),prev={};fs.forEach((f,i)=>{if(i)prev[f.id]=new Date(f.start)-new Date(fs[i-1].start)});
-  const loc=S.lang==="es"?"es-US":"en-US";
-  V(`<section class="card"><h2>🍼 ${t("log")}</h2>${lastFeedLine()}<div class="grid4">${quick("feed","🍼")}${quick("diaper","🧷")}${timerBtn("sleep","😴")}${timerBtn("tummy","🐢")}</div></section>
-  <section class="card"><h2>${t("recent")}</h2>${recent.length?recent.map(l=>`<div class="log"><span>${{feed:"🍼",diaper:"🧷",sleep:"😴",tummy:"🐢"}[l.type]} ${esc(logLabel(l))}${l.type==="feed"&&prev[l.id]!=null?`<br><span class="mute small gap">⏱ ${gapStr(prev[l.id])} ${t("gapPrev")}</span>`:""}</span><span class="mute small">${new Date(l.start).toLocaleString(loc,{weekday:"short",hour:"numeric",minute:"2-digit"})}${l.type==="feed"?`<button data-editlog="${l.id}" aria-label="${t("edit")}">✏️</button>`:""}<button data-dellog="${l.id}" aria-label="delete">✕</button></span></div>`).join(""):`<p class="mute">${t("none")}</p>`}</section>`)}
 function pad2(n){return String(n).padStart(2,"0")}
 function toLocalInput(iso){const d=new Date(iso);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
 function toLocalTime(iso){const d=new Date(iso);return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
-function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;const loc=S.lang==="es"?"es-US":"en-US";
-  sheet(`<h2 style="margin-top:0">🍼 ${t("editTime")}</h2><p class="mute">${esc(logLabel(l))}</p><label>${t("time")}</label><p class="mute small">${new Date(l.start).toLocaleDateString(loc,{weekday:"short",month:"short",day:"numeric"})}</p><input id="eTime" type="time" value="${toLocalTime(l.start)}"><button class="btn" id="eSave">${t("savebtn")}</button><button class="btn ghost" data-close>${t("cancel")}</button>`);
-  $("#eSave").onclick=()=>{const v=$("#eTime").value;const m=/^(\d{1,2}):(\d{2})/.exec(v||"");if(!m)return;const d=new Date(l.start);d.setHours(+m[1],+m[2],0,0);if(isNaN(d))return;l.start=d.toISOString();l.updated=Date.now();save();closeSheet();render();toast(t("saved"))}}
-function logLabel(l){if(l.type==="feed")return t(l.detail?.side||"feed")+(l.detail?.oz?` · ${l.detail.oz} ${t("oz")}`:"");if(l.type==="diaper")return t(l.detail?.kind||"diaper");const m=Math.round(((l.end?new Date(l.end):new Date())-new Date(l.start))/6e4);return `${t(l.type)} · ${m} ${t("min")}${l.end?"":" …"}`}
-function addLog(type,detail,start=new Date().toISOString(),end=null){S.logs.push({id:uid(),type,detail,start,end,updated:Date.now()});save();render();toast(t("saved"))}
-function quickSheet(k){
-  if(k==="feed")sheet(`<h2 style="margin-top:0">🍼 ${t("feed")}</h2><div class="choices"><button data-f="left">${t("left")}</button><button data-f="right">${t("right")}</button><button data-f="bottle">${t("bottle")}</button></div><label>${t("bottle")} (${t("oz")})</label><input id="oz" type="number" inputmode="decimal" step="0.5" placeholder="3"><button class="btn ghost" data-close>${t("cancel")}</button>`);
-  else sheet(`<h2 style="margin-top:0">🧷 ${t("diaper")}</h2><div class="choices"><button data-d="wet">💧 ${t("wet")}</button><button data-d="dirty">💩 ${t("dirty")}</button><button data-d="both">${t("both")}</button></div><button class="btn ghost" data-close>${t("cancel")}</button>`);
-  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{const oz=parseFloat($("#oz").value);closeSheet();addLog("feed",{side:b.dataset.f,oz:b.dataset.f==="bottle"&&oz?oz:undefined});setAvatar("feeding",4000)});
-  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{closeSheet();addLog("diaper",{kind:b.dataset.d})});
-}
-function toggleTimer(k){if(S.timers[k]){addLog(k,null,new Date(S.timers[k]).toISOString(),new Date().toISOString());delete S.timers[k];save();render()}else{S.timers[k]=Date.now();save();render()}}
 // ---------- GROWTH ----------
 const kgToLbOz=kg=>{const oz=kg*35.274;return [Math.floor(oz/16),Math.round((oz%16)*10)/10]};
 function fmtG(g,k){if(g[k]==null)return "—";if(k==="w")return S.units==="us"?(([l,o])=>`${l} lb ${o} oz`)(kgToLbOz(g.w)):`${g.w.toFixed(2)} kg`;return S.units==="us"?`${(g[k]/2.54).toFixed(2)} in`:`${g[k].toFixed(1)} cm`}
-function growthView(){
-  const gs=[...S.growth].sort((a,b)=>a.date.localeCompare(b.date));
-  V(`<section class="card"><h2>📈 ${t("growth")}</h2><div class="stagebar">${[["w","weight"],["l","length"],["h","head"]].map(([k,n])=>`<button class="${growthMetric===k?"on":""}" data-gm="${k}">${t(n)}</button>`).join("")}</div>${chart(gs)}</section>
-  <section class="card"><h2>${t("add")}</h2><label>${t("date")}</label><input type="date" id="gDate" value="${todayISO()}">
-  <label>${t("weight")}</label>${S.units==="us"?`<div class="row"><input id="gLb" type="number" inputmode="numeric" placeholder="lb"><input id="gOz" type="number" inputmode="decimal" step="0.1" placeholder="oz"></div>`:`<input id="gKg" type="number" inputmode="decimal" step="0.01" placeholder="kg">`}
-  <div class="row"><div><label>${t("length")} (${S.units==="us"?"in":"cm"})</label><input id="gL" type="number" inputmode="decimal" step="0.1"></div><div><label>${t("head")} (${S.units==="us"?"in":"cm"})</label><input id="gH" type="number" inputmode="decimal" step="0.1"></div></div>
-  <button class="btn" id="gSave">${t("savebtn")}</button></section>
-  <section class="card">${gs.length?gs.slice().reverse().map(g=>`<div class="log"><span><b>${fmtDate(g.date)}</b><br><span class="small">${fmtG(g,"w")} · ${fmtG(g,"l")} · ${fmtG(g,"h")}</span></span><button data-delg="${g.id}">✕</button></div>`).join(""):`<p class="mute">${t("none")}</p>`}</section>`);
-  $("#gSave").onclick=()=>{const n=id=>{const v=parseFloat($(id)?.value);return isNaN(v)?null:v};let w=null;
-    if(S.units==="us"){const lb=n("#gLb"),oz=n("#gOz");if(lb!=null||oz!=null)w=((lb||0)*16+(oz||0))/35.274}else w=n("#gKg");
-    const f=S.units==="us"?2.54:1,l=n("#gL"),h=n("#gH");if(w==null&&l==null&&h==null)return;
-    S.growth.push({id:uid(),date:$("#gDate").value||todayISO(),w,l:l!=null?l*f:null,h:h!=null?h*f:null,updated:Date.now()});save();render();toast(t("saved"))};
-}
-function chart(gs){const k=growthMetric,pts=gs.filter(g=>g[k]!=null);if(pts.length<1)return `<p class="mute">${t("none")}</p>`;
-  const conv=v=>k==="w"?(S.units==="us"?v*2.20462:v):(S.units==="us"?v/2.54:v),unit=k==="w"?(S.units==="us"?"lb":"kg"):(S.units==="us"?"in":"cm");
-  const b=new Date(S.baby.birth+"T12:00:00"),xs=pts.map(p=>(new Date(p.date+"T12:00:00")-b)/864e5/30.44),ys=pts.map(p=>conv(p[k]));
-  const W=320,H=180,P=30,x0=0,x1=Math.max(3,Math.ceil(Math.max(...xs))+1),y0=Math.floor(Math.min(...ys)*.9),y1=Math.ceil(Math.max(...ys)*1.05)||1;
-  const X=x=>P+(x-x0)/(x1-x0)*(W-P-8),Y=y=>H-20-(y-y0)/(y1-y0||1)*(H-34);
-  let grid="";for(let m=0;m<=x1;m+=x1>12?3:1)grid+=`<line x1="${X(m)}" x2="${X(m)}" y1="10" y2="${H-20}" stroke="var(--line)"/><text x="${X(m)}" y="${H-6}" text-anchor="middle">${m}${S.lang==="es"?"m":"mo"}</text>`;
-  for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3;grid+=`<text x="2" y="${Y(v)+3}">${v.toFixed(1)}</text>`}
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${t("growth")}">${grid}<polyline fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" points="${xs.map((x,i)=>X(x)+","+Y(ys[i])).join(" ")}"/>${xs.map((x,i)=>`<circle cx="${X(x)}" cy="${Y(ys[i])}" r="4.5" fill="var(--card)" stroke="var(--acc)" stroke-width="2.5"/>`).join("")}</svg><p class="mute small">${unit} · ${S.lang==="es"?"edad en meses":"age in months"}. ${S.lang==="es"?"Su pediatra puede comparar con las curvas de la OMS.":"Your pediatrician can compare against WHO growth charts."}</p>`}
 // ---------- MORE ----------
-function more(){V(`<section class="card">${[["weekly","📸"],["letters","💌"],["recap","🎂"],["checkups","🩺"],["doctor","📋"],["firsts","⭐"],["share","🔁"],["settings","⚙️"]].map(([k,i])=>`<button class="btn sec" style="text-align:left" data-tab="${k}">${i}  ${t(k==="share"?"share":k)}${k==="share"?" · "+t("backup"):""}</button>`).join("")}
+function more(){V(`<section class="card">${[["heads","💡"],["weekly","📸"],["letters","💌"],["recap","🎂"],["checkups","🩺"],["doctor","📋"],["firsts","⭐"],["share","🔁"],["settings","⚙️"]].map(([k,i])=>`<button class="btn sec" style="text-align:left" data-tab="${k}">${i}  ${t(k==="share"?"share":k)}${k==="share"?" · "+t("backup"):""}</button>`).join("")}
   <button class="btn sec" style="text-align:left" data-print="all">🖨️  ${t("print")}</button></section>
   <section class="card mute small"><p>${t("privacy")}</p><p>${t("install")}</p><p>${t("fromCDC")}: <a href="${CDC_SRC_EN}2-months.html" target="_blank" rel="noopener">cdc.gov/act-early</a>. ${t("visitWhy")}</p></section>`)}
 function checkups(){const now=new Date();now.setHours(0,0,0,0);const nv=nextVisit();
@@ -233,7 +186,7 @@ function toast(m){const e=$("#toast");e.textContent=m;e.classList.remove("hidden
 document.addEventListener("click",e=>{const el=e.target.closest("button,a,[data-close]");if(!el)return;const D=el.dataset;
   if(e.target===$("#sheet")){closeSheet();return}
   if(D.tab){e.preventDefault();closeSheet();nav(D.tab)}else if(D.stage!=null){selStage=+D.stage;nav("milestones")}
-  else if(D.ms)openMs(D.ms);else if(D.quick)quickSheet(D.quick);else if(D.timer)toggleTimer(D.timer);
+  else if(D.ms)openMs(D.ms);else if(D.timer)toggleTimer(D.timer);
   else if(D.editlog)editLog(D.editlog);
   else if(D.dellog){S.logs=S.logs.filter(l=>l.id!==D.dellog);S.deleted[D.dellog]=Date.now();save();render()}
   else if(D.delg){S.growth=S.growth.filter(l=>l.id!==D.delg);S.deleted[D.delg]=Date.now();save();render()}
@@ -244,8 +197,8 @@ document.addEventListener("click",e=>{const el=e.target.closest("button,a,[data-
   else if(D.close!=null)closeSheet()});
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 $("#langBtn").onclick=()=>{S.lang=S.lang==="en"?"es":"en";save();render()};
-setInterval(()=>{if((Object.keys(S.timers).length||S.logs.some(l=>l.type==="feed"))&&$("#sheet").classList.contains("hidden")&&["home","log"].includes(tab))render()},30000);
-setTimeout(async()=>{const m=location.hash.match(/^#import=(.+)$/);if(m){try{const o=await unpack(m[1]);if(confirm(S.lang==="es"?"¿Combinar los datos compartidos?":"Merge shared data from your partner?")){await merge(o);toast(t("merged"))}}catch(e){alert("Invalid share link")}tab="home";history.replaceState(null,"","#home")}render()},0);
+setInterval(()=>{if($("#sheet").classList.contains("hidden")&&["home","log"].includes(tab))render()},30000);
+addEventListener("DOMContentLoaded",async()=>{const m=location.hash.match(/^#import=(.+)$/);if(m){try{const o=await unpack(m[1]);if(confirm(S.lang==="es"?"¿Combinar los datos compartidos?":"Merge shared data from your partner?")){await merge(o);toast(t("merged"))}}catch(e){alert("Invalid share link")}tab="home";history.replaceState(null,"","#home")}render()});
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js");
 // ===== personal features =====
 const birthD=()=>new Date(S.baby.birth+"T12:00:00");
@@ -256,7 +209,7 @@ function birthdayInfo(){const now=new Date();now.setHours(12,0,0,0);const b=birt
 // --- avatar ---
 let avState=null,avTimer=null;const avImg={};
 ["neutral","happy","sleepy","feeding"].forEach(k=>{const i=new Image();i.src=`assets/avatar/${k}.png`});
-function curAvatar(){return avState||(S.timers.sleep?"sleepy":"neutral")}
+function curAvatar(){return avState||(openLog("sleep")?"sleepy":"neutral")}
 const AVS=["neutral","happy","sleepy","feeding"];
 function avatarHTML(force){const st=force||curAvatar();return `<div class="avs" data-st="${st}">${AVS.map(k=>`<img src="assets/avatar/${k}.png" alt="${k===st?esc(S.baby.name)+" ("+k+")":""}" class="avimg ${k===st?"on":""}" data-k="${k}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:this.className,innerHTML:babySVG(this.dataset.k)}))">`).join("")}<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span></div>`}
 function applyAvatar(){const st=curAvatar();document.querySelectorAll("#avatar .avs").forEach(a=>{a.dataset.st=st;a.querySelectorAll(".avimg").forEach(i=>i.classList.toggle("on",i.dataset.k===st));if(st==="happy"){a.classList.remove("bounce");void a.offsetWidth;a.classList.add("bounce")}})}
